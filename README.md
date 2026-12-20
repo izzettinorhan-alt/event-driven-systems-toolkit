@@ -1,9 +1,13 @@
 # Event-Driven Systems Toolkit — Orhan Engineering Labs
 
-**Release candidate 0.1.0-rc.2 — MIT-licensed educational software; not publicly published.**
+**Release candidate 0.1.0-rc.2 — MIT-licensed educational software; publicly available as a pre-release.**
 
 Educational companion to BOOK70 by İzzettin Orhan.
 The initial v0.01 experiment used Python 3.12 and the standard library only. This first experiment models duplicate deliveries and commits a durable inbox record and a local inventory change atomically in SQLite. It does NOT simulate all network, Kafka, or RabbitMQ behavior.
+
+## Download the complete release
+
+Use the [RC2 release page](https://github.com/izzettinorhan-alt/event-driven-systems-toolkit/releases/tag/v0.1.0-rc.2) and download `BOOK70_OEL_EVENT_DRIVEN_SYSTEMS_TOOLKIT_v0.1.0_RC2_MIT.zip` before running the examples. This is the complete author-approved archive, including tests, integration probes, schemas, project references, and evidence. The repository root contains core modules and documentation; the attached archive preserves the complete directory structure. Its historical publication-status statements describe the pre-publication build. The source checksums apply to the original archive.
 
 ## License and scope
 
@@ -33,7 +37,7 @@ python -m unittest discover -s tests -v
 
 The tests induce rollback before commit and retry after a successful commit whose acknowledgment is lost. The same event identity with a different payload is rejected. A stable event ID is required across retries. No external side effects are protected by this local transaction.
 
-Initial plan (historical v0.01 record): deterministic delivery failures, Kafka adapter, RabbitMQ adapter, outbox relay, schema compatibility checks, dead-letter redrive, telemetry. Actual broker integration and production pinning are pending. This is not production software. MIT licensing was initially proposed and approved by the author on 2026-12-20; see LICENSE. No public release.
+Initial plan (historical v0.01 record): deterministic delivery failures, Kafka adapter, RabbitMQ adapter, outbox relay, schema compatibility checks, dead-letter redrive, telemetry. Actual broker integration and production pinning are pending. This is not production software. MIT licensing was initially proposed and approved by the author on 2026-12-20; see LICENSE. No public release at the time of the initial experiment.
 
 ## Laboratory 2 (v0.02)
 The contracts module demonstrates a deliberately narrow v1 JSON command/event contract, duplicate-property rejection, positive integer validation, composite identity and separation of event decoding from command dispatch. The supplied trusted-source value is a test input, not authentication. The Chapter 1 inbox has not yet been integrated with the composite identity; use globally unique IDs for that isolated experiment. No real broker or network security integration is claimed.
