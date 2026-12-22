@@ -18,13 +18,39 @@ jobs:
           unzip -q BOOK70_OEL_EVENT_DRIVEN_SYSTEMS_TOOLKIT_v0.1.0_RC2_MIT.zip
       - name: Start disposable RabbitMQ
         run: |
-          docker run -d --name book70-rabbit --tmpfs /var/lib/rabbitmq:uid=999,gid=999,mode=0700 -p 127.0.0.1:5672:5672 rabbitmq:4.1.4
-          for i in {1..30}; do if docker exec book70-rabbit rabbitmq-diagnostics -q ping; then break; fi; sleep 2; done
-          docker exec book70-rabbit rabbitmq-diagnostics -q check_running
-          docker exec book70-rabbit rabbitmqctl version
+          docker run -d --name book70-rabbit --user rabbitmq --entrypoint sh \
+            -p 127.0.0.1:5672:5672 rabbitmq:4.1.4 -ec '
+              export HOME="$(mktemp -d /tmp/book70-rabbit.XXXXXX)"
+              export RABBITMQ_MNESIA_BASE="$HOME/mnesia"
+              export RABBITMQ_PID_FILE="$HOME/rabbitmq.pid"
+              export RABBITMQ_LOGS=-
+              export RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS="-home $HOME"
+              id
+              stat -c "%U %G %a %n" "$HOME"
+              exec rabbitmq-server
+            '
       - name: Install pinned client
         working-directory: Event-Driven-Systems-Toolkit
         run: python3 -m pip install -r integration/requirements-rabbitmq.txt
+      - name: Wait for authenticated AMQP readiness
+        run: |
+          python3 - <<'PY'
+          import pika, subprocess, time
+          for attempt in range(60):
+              running = subprocess.check_output(['docker', 'inspect', '-f', '{{.State.Running}}', 'book70-rabbit'], text=True).strip()
+              if running != 'true':
+                  raise SystemExit('RabbitMQ container exited before readiness')
+              try:
+                  connection = pika.BlockingConnection(pika.ConnectionParameters('127.0.0.1', 5672, connection_attempts=1, socket_timeout=3, stack_timeout=5))
+                  connection.close()
+                  print('Authenticated RabbitMQ AMQP connection ready')
+                  break
+              except pika.exceptions.AMQPError as exc:
+                  print(type(exc).__name__, flush=True)
+                  time.sleep(2)
+          else:
+              raise SystemExit('RabbitMQ AMQP readiness timed out')
+          PY
       - name: Routing and confirms
         working-directory: Event-Driven-Systems-Toolkit
         run: python3 integration/rabbitmq_probe.py
