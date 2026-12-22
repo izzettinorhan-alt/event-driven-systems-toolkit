@@ -1,0 +1,62 @@
+name: BOOK70 real broker integration
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/broker-integration.yml'
+permissions:
+  contents: read
+jobs:
+  rabbitmq:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify and unpack the approved release
+        run: |
+          echo '448dbc7acdaacf4c2fe2b48e72532fd74370e2f985a0b9afe4833520c9980470  BOOK70_OEL_EVENT_DRIVEN_SYSTEMS_TOOLKIT_v0.1.0_RC2_MIT.zip' | sha256sum -c -
+          unzip -q BOOK70_OEL_EVENT_DRIVEN_SYSTEMS_TOOLKIT_v0.1.0_RC2_MIT.zip
+      - name: Start disposable RabbitMQ
+        run: |
+          docker run -d --name book70-rabbit -p 127.0.0.1:5672:5672 rabbitmq:4.1.4
+          for i in {1..60}; do if docker exec book70-rabbit rabbitmq-diagnostics -q ping; then break; fi; sleep 2; done
+          docker exec book70-rabbit rabbitmq-diagnostics -q check_running
+          docker exec book70-rabbit rabbitmqctl version
+      - name: Install pinned client
+        working-directory: Event-Driven-Systems-Toolkit
+        run: python3 -m pip install -r integration/requirements-rabbitmq.txt
+      - name: Routing and confirms
+        working-directory: Event-Driven-Systems-Toolkit
+        run: python3 integration/rabbitmq_probe.py
+      - name: Quorum queue consumer
+        working-directory: Event-Driven-Systems-Toolkit
+        run: python3 integration/consumer_quorum_probe.py
+      - name: Broker logs
+        if: always()
+        run: docker logs book70-rabbit || true
+  kafka:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify and unpack the approved release
+        run: |
+          echo '448dbc7acdaacf4c2fe2b48e72532fd74370e2f985a0b9afe4833520c9980470  BOOK70_OEL_EVENT_DRIVEN_SYSTEMS_TOOLKIT_v0.1.0_RC2_MIT.zip' | sha256sum -c -
+          unzip -q BOOK70_OEL_EVENT_DRIVEN_SYSTEMS_TOOLKIT_v0.1.0_RC2_MIT.zip
+      - name: Start disposable single-node Kafka
+        run: |
+          docker run -d --name book70-kafka -p 127.0.0.1:9092:9092 -e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller -e KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093 -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://127.0.0.1:9092 -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 -e KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0 apache/kafka:4.1.0
+          for i in {1..60}; do if timeout 8 docker exec book70-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list; then exit 0; fi; sleep 2; done
+          exit 1
+      - name: Install pinned client
+        working-directory: Event-Driven-Systems-Toolkit
+        run: python3 -m pip install -r integration/requirements-kafka.txt
+      - name: Same-key ordering and explicit offsets
+        working-directory: Event-Driven-Systems-Toolkit
+        run: python3 integration/kafka_probe.py
+      - name: Transaction isolation
+        working-directory: Event-Driven-Systems-Toolkit
+        run: python3 integration/kafka_transaction_probe.py
+      - name: Broker logs
+        if: always()
+        run: docker logs book70-kafka || true
