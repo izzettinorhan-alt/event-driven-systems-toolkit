@@ -21,6 +21,8 @@ jobs:
           docker run -d --name book70-rabbit --user rabbitmq --entrypoint sh \
             -p 127.0.0.1:5672:5672 rabbitmq:4.1.4 -ec '
               export HOME="$(mktemp -d /tmp/book70-rabbit.XXXXXX)"
+              export XDG_CONFIG_HOME="$HOME/.config"
+              mkdir -p -m 700 "$XDG_CONFIG_HOME/erlang"
               export RABBITMQ_MNESIA_BASE="$HOME/mnesia"
               export RABBITMQ_PID_FILE="$HOME/rabbitmq.pid"
               export RABBITMQ_LOGS=-
