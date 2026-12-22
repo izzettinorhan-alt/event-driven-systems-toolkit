@@ -18,8 +18,8 @@ jobs:
           unzip -q BOOK70_OEL_EVENT_DRIVEN_SYSTEMS_TOOLKIT_v0.1.0_RC2_MIT.zip
       - name: Start disposable RabbitMQ
         run: |
-          docker run -d --name book70-rabbit -p 127.0.0.1:5672:5672 rabbitmq:4.1.4
-          for i in {1..60}; do if docker exec book70-rabbit rabbitmq-diagnostics -q ping; then break; fi; sleep 2; done
+          docker run -d --name book70-rabbit --tmpfs /var/lib/rabbitmq:uid=999,gid=999,mode=0700 -p 127.0.0.1:5672:5672 rabbitmq:4.1.4
+          for i in {1..30}; do if docker exec book70-rabbit rabbitmq-diagnostics -q ping; then break; fi; sleep 2; done
           docker exec book70-rabbit rabbitmq-diagnostics -q check_running
           docker exec book70-rabbit rabbitmqctl version
       - name: Install pinned client
