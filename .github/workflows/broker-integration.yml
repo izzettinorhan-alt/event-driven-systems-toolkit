@@ -26,7 +26,6 @@ jobs:
               export RABBITMQ_MNESIA_BASE="$HOME/mnesia"
               export RABBITMQ_PID_FILE="$HOME/rabbitmq.pid"
               export RABBITMQ_LOGS=-
-              export RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS="-home $HOME"
               id
               stat -c "%U %G %a %n" "$HOME"
               exec rabbitmq-server
